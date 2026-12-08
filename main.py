@@ -11,7 +11,7 @@ GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
 WEBHOOK_URL = os.environ["WEBHOOK_URL"]  # e.g. https://your-app.vercel.app/webhook
 
 genai.configure(api_key=GEMINI_API_KEY)
-model = genai.GenerativeModel("gemini-2.0-flash")
+model = genai.GenerativeModel("gemini-3.8-flash")
 redis = Redis.from_env()  # reads UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
 
 HISTORY_LIMIT = 20
