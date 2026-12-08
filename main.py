@@ -3,14 +3,15 @@ import json
 from fastapi import FastAPI, Request
 from telegram import Update
 from telegram.ext import Application, MessageHandler, CommandHandler, filters, ContextTypes
-import anthropic
+import google.generativeai as genai
 from upstash_redis import Redis
 
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
-ANTHROPIC_API_KEY = os.environ["ANTHROPIC_API_KEY"]
+GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
 WEBHOOK_URL = os.environ["WEBHOOK_URL"]  # e.g. https://your-app.vercel.app/webhook
 
-client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+genai.configure(api_key=GEMINI_API_KEY)
+model = genai.GenerativeModel("gemini-2.0-flash")
 redis = Redis.from_env()  # reads UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
 
 HISTORY_LIMIT = 20
@@ -31,7 +32,7 @@ def save_history(chat_id: int, history: list):
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "Hi! I'm connected to Claude. Just send me a message.\nUse /reset to clear our conversation history."
+        "Hi! I'm connected to Gemini. Just send me a message.\nUse /reset to clear our conversation history."
     )
 
 
@@ -45,21 +46,18 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_text = update.message.text
 
     history = get_history(chat_id)
-    history.append({"role": "user", "content": user_text})
+    history.append({"role": "user", "parts": [user_text]})
 
     try:
-        response = client.messages.create(
-            model="claude-sonnet-4-6",
-            max_tokens=1024,
-            messages=history,
-        )
-        reply_text = response.content[0].text
+        chat = model.start_chat(history=history[:-1])
+        response = chat.send_message(user_text)
+        reply_text = response.text
     except Exception as e:
-        reply_text = f"Sorry, something went wrong talking to Claude: {e}"
+        reply_text = f"Sorry, something went wrong talking to Gemini: {e}"
         await update.message.reply_text(reply_text)
         return
 
-    history.append({"role": "assistant", "content": reply_text})
+    history.append({"role": "model", "parts": [reply_text]})
     save_history(chat_id, history)
 
     await update.message.reply_text(reply_text)
